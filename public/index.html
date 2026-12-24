@@ -1,0 +1,208 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#080817">
+<title>MOON AI</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#080817;color:#fff;font-family:Arial,sans-serif}
+button{cursor:pointer}
+.app{display:flex;height:100dvh}
+aside{width:260px;background:#101020;padding:18px;display:flex;flex-direction:column;border-right:1px solid #29243d}
+.logo{font-size:28px;font-weight:bold;color:#b69aff;margin:12px 0 30px}
+.new{background:#7954dc;color:white;border:0;padding:14px;border-radius:12px;font-size:15px}
+.history{flex:1;overflow:auto;margin-top:20px}
+.history button{display:block;width:100%;padding:12px;text-align:left;background:none;color:#ccc;border:0;border-radius:9px}
+.history button:hover{background:#28213f}
+.memory{background:#201a35;padding:13px;border-radius:12px;font-size:13px}
+main{flex:1;display:flex;flex-direction:column;min-width:0}
+header{height:65px;padding:0 20px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #29243d}
+header strong{font-size:19px}
+.status{color:#a98af5;font-size:12px}
+.tools{display:flex;gap:8px;padding:12px;overflow-x:auto}
+.tools button{background:#181629;color:#ddd;border:1px solid #34304b;padding:10px 14px;border-radius:20px;white-space:nowrap}
+.tools button.active{background:#7048c9;color:white}
+.chat{flex:1;overflow-y:auto;padding:20px}
+.welcome{text-align:center;margin:10vh auto;max-width:650px}
+.moon{font-size:65px}
+h1{font-size:38px;color:#c3a5ff}
+.welcome p{color:#aaa;line-height:1.8}
+.suggestions{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin-top:25px}
+.suggestions button{padding:12px;background:#1b1830;color:white;border:1px solid #37304f;border-radius:12px}
+.message{max-width:780px;margin:18px auto;display:flex;gap:12px;line-height:1.7}
+.avatar{width:35px;height:35px;flex-shrink:0;border-radius:50%;background:#32214d;display:grid;place-items:center}
+.bubble{padding:14px 16px;background:#19172b;border:1px solid #302b45;border-radius:15px;white-space:pre-wrap;overflow-wrap:anywhere}
+.user .bubble{background:#292044}
+.composer{width:100%;max-width:850px;padding:15px;margin:auto}
+.inputbox{display:flex;gap:10px;background:#19172b;border:1px solid #413656;padding:10px;border-radius:17px}
+textarea{flex:1;min-width:0;resize:none;background:none;border:0;outline:0;color:white;font-size:16px;padding:10px;max-height:130px}
+.send{width:45px;height:45px;background:#8059df;color:white;border:0;border-radius:12px;font-size:22px}
+.note{text-align:center;font-size:11px;color:#817b98;margin-top:10px}
+.menu{display:none;background:#242039;color:white;border:0;padding:10px}
+@media(max-width:650px){
+aside{position:fixed;z-index:5;left:-270px;top:0;bottom:0;transition:.2s}
+aside.open{left:0}
+.menu{display:block}
+h1{font-size:29px}
+.chat{padding:10px}
+}
+</style>
+</head>
+<body>
+<div class="app">
+<aside id="sidebar">
+<div class="logo">🌙 MOON AI</div>
+<button class="new" onclick="newChat()">＋ New Chat</button>
+<div class="history" id="history"></div>
+<div class="memory">
+<label>🧠 Memory <input type="checkbox" id="mem" checked></label>
+<p>Local memory enabled</p>
+<button onclick="clearMem()" style="background:none;color:#c7aaff;border:0">Clear Memory</button>
+</div>
+</aside>
+<main>
+<header>
+<div>
+<button class="menu" onclick="document.getElementById('sidebar').classList.toggle('open')">☰</button>
+<strong>MOON AI</strong>
+</div>
+<span class="status">● AI ONLINE INTERFACE</span>
+</header>
+<nav class="tools">
+<button class="active" onclick="setTool('chat',this)">💬 Chat</button>
+<button onclick="setTool('image',this)">🎨 Image</button>
+<button onclick="setTool('video',this)">🎬 Video</button>
+<button onclick="setTool('voice',this)">🎙️ Voice</button>
+<button onclick="setTool('code',this)">💻 Code</button>
+<button onclick="setTool('study',this)">📚 Study</button>
+<button onclick="setTool('translate',this)">🌍 Translate</button>
+</nav>
+<section class="chat" id="chat">
+<div class="welcome" id="welcome">
+<div class="moon">🌙</div>
+<h1>Welcome to MOON AI</h1>
+<p>Your Personal AI Universe<br>Ask anything. Learn anything. Create anything.</p>
+<div class="suggestions">
+<button onclick="suggest('Hello MOON AI')">👋 Say Hello</button>
+<button onclick="suggest('Tell me a story')">📖 Story</button>
+<button onclick="suggest('Teach me coding')">💻 Coding</button>
+<button onclick="suggest('Translate hello into Bangla')">🌍 Translate</button>
+</div>
+</div>
+</section>
+<div class="composer">
+<div class="inputbox">
+<textarea id="prompt" rows="1" placeholder="Ask MOON AI anything..."></textarea>
+<button class="send" id="send" onclick="sendMsg()">↑</button>
+</div>
+<div class="note">MOON AI can make mistakes. Verify important information.</div>
+</div>
+</main>
+</div>
+<script>
+let chats=JSON.parse(localStorage.getItem("moon_history")||"[]");
+let current=null,tool="chat",busy=false;
+const $=id=>document.getElementById(id);
+function save(){localStorage.setItem("moon_history",JSON.stringify(chats))}
+function renderHistory(){
+$("history").innerHTML="";
+chats.slice().reverse().forEach(c=>{
+let b=document.createElement("button");
+b.textContent="💬 "+c.title;
+b.onclick=()=>openChat(c.id);
+$("history").appendChild(b);
+});
+}
+function newChat(){
+current=null;
+$("chat").innerHTML=$("welcome").outerHTML;
+renderHistory();
+}
+function openChat(id){
+current=chats.find(c=>c.id===id);
+$("chat").innerHTML="";
+current.messages.forEach(m=>addMessage(m.role,m.content));
+}
+function addMessage(role,text){
+let row=document.createElement("div");
+row.className="message "+(role==="user"?"user":"");
+let av=document.createElement("div");
+av.className="avatar";
+av.textContent=role==="user"?"👤":"🌙";
+let b=document.createElement("div");
+b.className="bubble";
+b.textContent=text;
+row.append(av,b);
+$("chat").appendChild(row);
+$("chat").scrollTop=$("chat").scrollHeight;
+}
+function suggest(t){$("prompt").value=t;sendMsg()}
+function setTool(t,b){
+tool=t;
+document.querySelectorAll(".tools button").forEach(x=>x.classList.remove("active"));
+b.classList.add("active");
+const names={chat:"Ask MOON AI anything...",image:"Describe an image...",video:"Describe a video...",voice:"Write something to speak...",code:"What code do you need?",study:"What do you want to learn?",translate:"Enter text to translate..."};
+$("prompt").placeholder=names[t];
+}
+function getMemory(){
+return $("mem").checked?localStorage.getItem("moon_memory")||"":"";
+}
+function clearMem(){
+localStorage.removeItem("moon_memory");
+}
+async function sendMsg(){
+if(busy)return;
+let text=$("prompt").value.trim();
+if(!text)return;
+if(!current){
+current={id:Date.now(),title:text.slice(0,35),messages:[]};
+chats.push(current);
+}
+$("prompt").value="";
+$("welcome")?.remove();
+current.messages.push({role:"user",content:text});
+addMessage("user",text);
+if($("mem").checked){
+let old=getMemory();
+localStorage.setItem("moon_memory",(old+"\n"+text.slice(0,200)).slice(-3000));
+}
+busy=true;$("send").disabled=true;
+let wait=document.createElement("div");
+wait.className="message";wait.id="wait";
+wait.innerHTML='<div class="avatar">🌙</div><div class="bubble">Thinking...</div>';
+$("chat").appendChild(wait);
+try{
+let r=await fetch("/api/chat",{
+method:"POST",
+headers:{"Content-Type":"application/json"},
+body:JSON.stringify({
+message:text,
+history:current.messages.slice(-12),
+memory:getMemory(),
+tool:tool
+})
+});
+let data=await r.json();
+if(!r.ok)throw Error(data.error||"AI connection failed");
+let answer=data.reply;
+current.messages.push({role:"assistant",content:answer});
+$("wait")?.remove();
+addMessage("assistant",answer);
+}catch(e){
+$("wait")?.remove();
+let answer="AI connection problem: "+e.message;
+addMessage("assistant",answer);
+}
+save();renderHistory();
+busy=false;$("send").disabled=false;
+}
+$("prompt").addEventListener("keydown",e=>{
+if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();sendMsg()}
+});
+renderHistory();
+</script>
+</body>
+</html>
